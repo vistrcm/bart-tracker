@@ -1,0 +1,23 @@
+{
+  "schema_version": 2,
+  "updated": "2026-03-15",
+  "hiker": "Real progress data",
+  "notes": "Imported from personal spreadsheet. 'miles_completed' is the authoritative figure when present; otherwise treat 'hiked' as full section mileage and 'partial' as 0.",
+  "segments": {
+    "1":  { "status": "hiked",   "miles_completed": 1.9, "dates": ["2025-07-28"], "notes": "Ran during San Francisco Marathon" },
+    "2":  { "status": "hiked",   "miles_completed": 5.2, "dates": ["2026-03-15"], "notes": "классно красиво жарковато" },
+    "3":  { "status": "hiked",   "miles_completed": 3.1 },
+    "12": { "status": "hiked",   "miles_completed": 4.2, "notes": "Mount Burdell from Novato Blvd." },
+    "13": { "status": "partial", "miles_completed": 2.5, "notes": "will not do full as it is repetetive" },
+
+    "54": { "status": "partial", "miles_completed": 2.3, "notes": "Mission Peak summit with Anton" },
+
+    "73": { "status": "hiked",   "miles_completed": 3.3, "dates": ["2025-01-28"] },
+    "74": { "status": "partial", "miles_completed": 0.6, "dates": ["2025-12-07"] },
+    "75": { "status": "partial", "miles_completed": 3.4, "dates": ["2023-12-16"], "notes": "First part only with Yulia and Radik. 4.2 miles left!!" },
+    "77": { "status": "partial", "miles_completed": 8.3, "dates": ["2026-01-17"], "notes": "1.6 miles left!! Guided hike" },
+    "78": { "status": "hiked",   "miles_completed": 3.2, "dates": ["2026-01-17"], "notes": "Guided hike" },
+    "79": { "status": "hiked",   "miles_completed": 4.4, "dates": ["2026-02-07"], "notes": "Очень красиво и новые места" },
+    "83": { "status": "hiked",   "miles_completed": 2.7, "dates": ["2026-03-08"], "notes": "красота" }
+  }
+}

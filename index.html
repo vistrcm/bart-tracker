@@ -1,0 +1,246 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Bay Area Ridge Trail — Progress Tracker (POC)</title>
+  <link rel="stylesheet"
+        href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+        integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY="
+        crossorigin="">
+  <style>
+    :root {
+      --hiked:     #16a34a;
+      --partial:   #eab308;
+      --not_hiked: #dc2626;
+      --other:     #94a3b8;
+      --bg:        #0f172a;
+      --panel:     #ffffff;
+      --ink:       #0f172a;
+      --muted:     #475569;
+      --border:    #e2e8f0;
+    }
+    * { box-sizing: border-box; }
+    html, body { height: 100%; margin: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif; color: var(--ink); }
+    body { display: grid; grid-template-columns: 360px 1fr; height: 100vh; }
+    #sidebar {
+      background: var(--panel);
+      border-right: 1px solid var(--border);
+      overflow-y: auto;
+      display: flex; flex-direction: column;
+    }
+    #sidebar header {
+      padding: 16px 18px 12px;
+      border-bottom: 1px solid var(--border);
+      background: var(--bg);
+      color: #fff;
+    }
+    #sidebar header h1 { margin: 0; font-size: 17px; letter-spacing: 0.2px; }
+    #sidebar header .sub { font-size: 12px; opacity: 0.75; margin-top: 4px; }
+    .stats {
+      padding: 14px 18px;
+      border-bottom: 1px solid var(--border);
+      display: grid; grid-template-columns: 1fr 1fr; gap: 10px 14px;
+    }
+    .stat { font-size: 12px; color: var(--muted); }
+    .stat b { display: block; font-size: 20px; color: var(--ink); font-weight: 600; margin-top: 2px; }
+    .progress-bar {
+      grid-column: 1 / -1;
+      height: 8px; background: #e2e8f0; border-radius: 4px; overflow: hidden;
+      display: flex;
+    }
+    .progress-bar .seg-hiked   { background: var(--hiked); }
+    .progress-bar .seg-partial { background: var(--partial); }
+    .legend { padding: 12px 18px; border-bottom: 1px solid var(--border); font-size: 12px; }
+    .legend .row { display: flex; align-items: center; gap: 8px; margin: 4px 0; }
+    .swatch { display: inline-block; width: 26px; height: 4px; border-radius: 2px; }
+    .swatch.hiked     { background: var(--hiked); height: 5px; }
+    .swatch.partial   { background: var(--partial); height: 5px;
+                        background-image: linear-gradient(90deg, var(--partial) 60%, transparent 60%);
+                        background-size: 8px 5px; }
+    .swatch.not_hiked { background: var(--not_hiked); }
+    .swatch.other     { background-image: linear-gradient(90deg, var(--other) 50%, transparent 50%);
+                        background-size: 6px 2px; background-repeat: repeat-x;
+                        background-position: 0 50%; height: 2px; }
+    #section-list { list-style: none; margin: 0; padding: 0; }
+    #section-list li {
+      padding: 8px 18px;
+      border-bottom: 1px solid #f1f5f9;
+      cursor: pointer;
+      font-size: 13px;
+      display: grid;
+      grid-template-columns: 16px 1fr auto;
+      gap: 8px;
+      align-items: center;
+    }
+    #section-list li:hover { background: #f8fafc; }
+    #section-list .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--not_hiked); }
+    #section-list .dot.hiked   { background: var(--hiked); }
+    #section-list .dot.partial { background: var(--partial); }
+    #section-list .name { color: var(--ink); }
+    #section-list .miles { color: var(--muted); font-variant-numeric: tabular-nums; font-size: 12px; }
+    #section-list .num { color: var(--muted); font-size: 11px; }
+    #map { height: 100vh; }
+    .leaflet-popup-content { font-size: 13px; line-height: 1.4; }
+    .leaflet-popup-content b { color: var(--ink); }
+    .footer-note { padding: 10px 18px; font-size: 11px; color: var(--muted); }
+    @media (max-width: 720px) {
+      body { grid-template-columns: 1fr; grid-template-rows: 40vh 60vh; }
+      #map { height: 60vh; }
+    }
+  </style>
+</head>
+<body>
+  <aside id="sidebar">
+    <header>
+      <h1>Bay Area Ridge Trail</h1>
+      <div class="sub">Progress tracker — POC with mocked data</div>
+    </header>
+    <div class="stats" id="stats"><span class="stat">Loading…</span></div>
+    <div class="legend">
+      <div class="row"><span class="swatch hiked"></span> Hiked</div>
+      <div class="row"><span class="swatch partial"></span> Partial</div>
+      <div class="row"><span class="swatch not_hiked"></span> Not yet hiked</div>
+      <div class="row"><span class="swatch other"></span> Connector / Spur / Parallel</div>
+    </div>
+    <ul id="section-list"></ul>
+    <div class="footer-note">
+      Trail data © Bay Area Ridge Trail Council / GreenInfo Network,
+      via ridgetrail.maps.arcgis.com. Basemap: USGS The National Map.
+      Progress data is mocked for demonstration.
+    </div>
+  </aside>
+  <div id="map"></div>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+          integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo="
+          crossorigin=""></script>
+  <script>
+    const STYLE = {
+      hiked:     { color: '#16a34a', weight: 5, opacity: 0.95 },
+      partial:   { color: '#eab308', weight: 5, opacity: 0.95, dashArray: '8 6' },
+      not_hiked: { color: '#dc2626', weight: 3, opacity: 0.7 },
+      other:     { color: '#94a3b8', weight: 2, opacity: 0.5, dashArray: '4 4' }
+    };
+
+    const map = L.map('map', { zoomControl: true }).setView([37.85, -122.3], 9);
+
+    const usgs = L.tileLayer(
+      'https://basemap.nationalmap.gov/arcgis/rest/services/USGSTopo/MapServer/tile/{z}/{y}/{x}',
+      { maxZoom: 16, attribution: 'USGS The National Map' }
+    ).addTo(map);
+    const osm = L.tileLayer(
+      'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+      { maxZoom: 19, attribution: '© OpenStreetMap contributors' }
+    );
+    const esriImagery = L.tileLayer(
+      'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
+      { maxZoom: 18, attribution: 'Tiles © Esri' }
+    );
+    L.control.layers(
+      { 'USGS Topo': usgs, 'OpenStreetMap': osm, 'Satellite': esriImagery },
+      {}
+    ).addTo(map);
+
+    function statusOf(feature, progress) {
+      const tt = feature.properties.Trail_Type;
+      if (tt !== 'Primary' && tt !== 'Restricted') return 'other';
+      const p = progress.segments[String(feature.properties.Section_Number)];
+      return (p && p.status) || 'not_hiked';
+    }
+
+    function popupHtml(p, prog) {
+      const links = [];
+      if (p.BRT_Website) links.push(`<a href="${p.BRT_Website}" target="_blank" rel="noopener">Council page</a>`);
+      if (p.AllTrails_Link) links.push(`<a href="${p.AllTrails_Link}" target="_blank" rel="noopener">AllTrails</a>`);
+      const status = (prog && prog.status) || 'not_hiked';
+      const statusLabel = { hiked: 'Hiked ✅', partial: 'Partial ⚠️', not_hiked: 'Not yet hiked' }[status] || status;
+      const dates = (prog && prog.dates && prog.dates.length) ? `<br><small>Dates: ${prog.dates.join(', ')}</small>` : '';
+      const notes = (prog && prog.notes) ? `<br><em>${prog.notes}</em>` : '';
+      const milesDone = (prog && typeof prog.miles_completed === 'number')
+        ? `<br><small>Progress: ${prog.miles_completed.toFixed(1)} / ${p.BRT_Web_Mileage ?? '?'} mi</small>`
+        : '';
+      return `
+        <b>#${p.Section_Number} — ${p.Section_Name}</b><br>
+        <small>${p.County || '—'} County · ${p.BRT_Web_Mileage ?? '?'} mi · ${p.Trail_Type}${p.DedicationYear ? ' · dedicated ' + p.DedicationYear : ''}</small><br>
+        <span style="display:inline-block;margin-top:4px;padding:2px 6px;border-radius:4px;background:#f1f5f9;font-size:12px;">${statusLabel}</span>
+        ${milesDone}${dates}${notes}
+        <div style="margin-top:6px;">${links.join(' · ')}</div>
+      `;
+    }
+
+    Promise.all([
+      fetch('data/trail.geojson').then(r => r.json()),
+      fetch('data/progress.json').then(r => r.json())
+    ]).then(([trail, progress]) => {
+      // Stable map of section number -> leaflet layer, so list clicks can zoom.
+      const layersBySection = new Map();
+
+      const layer = L.geoJSON(trail, {
+        style: f => STYLE[statusOf(f, progress)],
+        onEachFeature: (f, lyr) => {
+          lyr.bindPopup(popupHtml(f.properties, progress.segments[String(f.properties.Section_Number)]));
+          const tt = f.properties.Trail_Type;
+          if (tt === 'Primary' || tt === 'Restricted') {
+            layersBySection.set(f.properties.Section_Number, lyr);
+          }
+        }
+      }).addTo(map);
+
+      map.fitBounds(layer.getBounds(), { padding: [20, 20] });
+
+      // ----- Stats -----
+      let primary = trail.features.filter(f => ['Primary','Restricted'].includes(f.properties.Trail_Type));
+      const totalMiles = primary.reduce((s, f) => s + (f.properties.BRT_Web_Mileage || 0), 0);
+      let hikedMiles = 0, partialMiles = 0, hikedCount = 0, partialCount = 0;
+      for (const f of primary) {
+        const s = statusOf(f, progress);
+        const mi = f.properties.BRT_Web_Mileage || 0;
+        const prog = progress.segments[String(f.properties.Section_Number)] || {};
+        const done = (typeof prog.miles_completed === 'number') ? prog.miles_completed : null;
+        if (s === 'hiked')   { hikedMiles   += (done !== null ? done : mi); hikedCount++; }
+        if (s === 'partial') { partialMiles += (done !== null ? done : mi * 0.5); partialCount++; }
+      }
+      const completedMiles = hikedMiles + partialMiles;
+      const pctHiked   = totalMiles ? (hikedMiles   / totalMiles * 100) : 0;
+      const pctPartial = totalMiles ? (partialMiles / totalMiles * 100) : 0;
+      document.getElementById('stats').innerHTML = `
+        <div class="stat">Sections hiked<b>${hikedCount} / ${primary.length}</b></div>
+        <div class="stat">Miles complete<b>${completedMiles.toFixed(1)} / ${totalMiles.toFixed(0)}</b></div>
+        <div class="stat">Partial sections<b>${partialCount}</b></div>
+        <div class="stat">% complete<b>${(pctHiked + pctPartial).toFixed(1)}%</b></div>
+        <div class="progress-bar" title="${pctHiked.toFixed(1)}% hiked + ${pctPartial.toFixed(1)}% partial credit">
+          <div class="seg-hiked"   style="width:${pctHiked}%"></div>
+          <div class="seg-partial" style="width:${pctPartial}%"></div>
+        </div>
+      `;
+
+      // ----- Section list -----
+      const ul = document.getElementById('section-list');
+      const sorted = [...primary].sort((a, b) => a.properties.Section_Number - b.properties.Section_Number);
+      for (const f of sorted) {
+        const p = f.properties;
+        const s = statusOf(f, progress);
+        const li = document.createElement('li');
+        li.innerHTML = `
+          <span class="dot ${s}"></span>
+          <span><span class="num">#${p.Section_Number}</span> <span class="name">${p.Section_Name}</span></span>
+          <span class="miles">${p.BRT_Web_Mileage ?? '?'} mi</span>
+        `;
+        li.addEventListener('click', () => {
+          const lyr = layersBySection.get(p.Section_Number);
+          if (lyr) {
+            map.fitBounds(lyr.getBounds(), { padding: [40, 40], maxZoom: 14 });
+            lyr.openPopup();
+          }
+        });
+        ul.appendChild(li);
+      }
+    }).catch(err => {
+      document.getElementById('stats').innerHTML =
+        `<div class="stat" style="color:#dc2626;grid-column:1/-1">Failed to load data: ${err.message}</div>`;
+      console.error(err);
+    });
+  </script>
+</body>
+</html>
