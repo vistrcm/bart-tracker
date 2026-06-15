@@ -1,22 +1,24 @@
 // Serves Ridge Trail progress as JSON for the tracker frontend.
-// Deployed as a web app that runs as the deploying user (appsscript.json →
-// webapp.executeAs = USER_DEPLOYING), so it reads the PRIVATE spreadsheet by ID
-// without the sheet ever being shared. Only this /exec endpoint is public.
+// Reads the PRIVATE spreadsheet via the Sheets advanced service (v4) with the
+// READ-ONLY scope, running as the deploying user (appsscript.json →
+// webapp.executeAs = USER_DEPLOYING). Only this /exec endpoint is public.
 
 const SHEET_ID = '1EhslvKXURwG5_85FPwgGOBk6LVpf3k10CiKb0dRLBEE';
-const SHEET_NAME = 'Section Tracker';
+const RANGE = "'Section Tracker'!A:P";
 
-// 0-based column indexes within a row from getValues():
-//  0 done (checkbox → Boolean)  1 #  2 Region  3 County  4 Section Name
-//  5 DedicationYr  6 LastUpdatedYr  7 Map  8 AllTrails  9 HikeMiles
-// 10 BikeMiles  11 EquestrianMiles  12 MileageNotes
-// 13 MilesCompleted  14 Date (→ Date object)  15 Notes
+// 0-based column indexes:
+//  0 done  1 #  2 Region  3 County  4 Section Name  5 DedicationYr
+//  6 LastUpdatedYr  7 Map  8 AllTrails  9 HikeMiles  10 BikeMiles
+// 11 EquestrianMiles  12 MileageNotes  13 MilesCompleted  14 Date  15 Notes
 const COL = { done: 0, num: 1, hikeMiles: 9, milesCompleted: 13, date: 14, notes: 15 };
 
 function doGet() {
-  const ss = SpreadsheetApp.openById(SHEET_ID);
-  const sheet = SHEET_NAME ? ss.getSheetByName(SHEET_NAME) : ss.getSheets()[0];
-  const rows = sheet.getDataRange().getValues();
+  // Sheets API v4 via the advanced service — read-only scope.
+  const resp = Sheets.Spreadsheets.Values.get(SHEET_ID, RANGE, {
+    valueRenderOption: 'UNFORMATTED_VALUE',     // keep numbers/booleans typed (not strings)
+    dateTimeRenderOption: 'FORMATTED_STRING'    // real date cells -> strings (text cells already are)
+  });
+  const rows = resp.values || [];
 
   const segments = {};
   for (const row of rows) {
@@ -46,13 +48,19 @@ function rowToSegment(row) {
   const value = { status: status };
   if (hasMiles) value.miles_completed = miles;
 
-  const d = row[COL.date];
-  if (d instanceof Date) {
-    value.dates = [Utilities.formatDate(d, Session.getScriptTimeZone(), 'yyyy-MM-dd')];
-  }
+  const iso = isoDate(row[COL.date]);
+  if (iso) value.dates = [iso];
 
   const notes = String(row[COL.notes] || '').trim();
   if (notes) value.notes = notes;
 
   return { key: String(num), value: value };
+}
+
+// "03/15/2026" (text) or a real Date -> "2026-03-15"; null if unparseable.
+function isoDate(v) {
+  if (v instanceof Date) return Utilities.formatDate(v, Session.getScriptTimeZone(), 'yyyy-MM-dd');
+  const m = String(v || '').trim().match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
+  if (!m) return null;
+  return m[3] + '-' + m[1].padStart(2, '0') + '-' + m[2].padStart(2, '0');
 }

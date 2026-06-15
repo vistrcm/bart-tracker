@@ -94,7 +94,7 @@
   <aside id="sidebar">
     <header>
       <h1>Bay Area Ridge Trail</h1>
-      <div class="sub">Progress tracker — POC with mocked data</div>
+      <div class="sub">Progress tracker</div>
     </header>
     <div class="stats" id="stats"><span class="stat">Loading…</span></div>
     <div class="legend">
@@ -107,7 +107,6 @@
     <div class="footer-note">
       Trail data © Bay Area Ridge Trail Council / GreenInfo Network,
       via ridgetrail.maps.arcgis.com. Basemap: USGS The National Map.
-      Progress data is mocked for demonstration.
     </div>
   </aside>
   <div id="map"></div>
@@ -171,7 +170,11 @@
 
     Promise.all([
       fetch('data/trail.geojson').then(r => r.json()),
-      fetch('data/progress.json').then(r => r.json())
+      // Live progress from the private Google Sheet, via the Apps Script web app (read-only).
+      // Best-effort: if it fails, render the trail anyway with no progress (all sections not_hiked).
+      fetch('https://script.google.com/macros/s/AKfycbzUfOvK14ZgllCKUDE7MXPj6kFEOI2qGUxR5YCsSubuAunvJJZYZxD-vB4oKul3tJPE/exec')
+        .then(r => r.json())
+        .catch(err => { console.error('Progress load failed; showing trail only.', err); return { segments: {} }; })
     ]).then(([trail, progress]) => {
       // Stable map of section number -> leaflet layer, so list clicks can zoom.
       const layersBySection = new Map();

@@ -24,7 +24,11 @@ to a Google Sheet, served as JSON by a Google Apps Script **web app**.
 
 ## Next — real implementation
 - [x] `doGet` reads the private sheet → returns `{segments: {...}}` (live data confirmed via /exec)
-- [x] Authorized full `spreadsheets` scope (accepted for now; readonly = advanced-service rewrite, deferred)
-- [ ] Fix dropped `dates`: Date column is TEXT not a date cell → handle "MM/DD/YYYY" string in rowToSegment
-- [ ] Frontend: fetch the `/exec` URL instead of `data/progress.json` (`index.html:172`)
+- [x] Migrated to READ-ONLY scope via Sheets advanced service (spreadsheets.readonly)
+- [x] Fixed dropped `dates`: Date column is TEXT → isoDate() parses "MM/DD/YYYY" → "yyyy-MM-dd"
+- [x] Frontend: fetch the `/exec` URL instead of `data/progress.json` (`index.html:172`)
 - [ ] Decide server-side caching (`CacheService`) only if needed
+
+## Scope decision (settled)
+- Staying with `spreadsheets.readonly` (read-only, all sheets). One-sheet limit would need a
+  container-bound script (loses read-only) or a service account (more infra) — not worth it for a toy.
