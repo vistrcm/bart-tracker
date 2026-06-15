@@ -1,0 +1,7 @@
+# keep only index.html and data
+apps-script/
+docs/
+mise.toml
+README.md
+scripts/
+TODO.md
