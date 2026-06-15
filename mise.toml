@@ -1,0 +1,3 @@
+[tools]
+node = "lts"
+"npm:@google/clasp" = "3.3.0"
