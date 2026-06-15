@@ -176,8 +176,13 @@
         .then(r => r.json())
         .catch(err => { console.error('Progress load failed; showing trail only.', err); return { segments: {} }; })
     ]).then(([trail, progress]) => {
-      // Stable map of section number -> leaflet layer, so list clicks can zoom.
-      const layersBySection = new Map();
+      // Map of feature OBJECTID -> leaflet layer, so list clicks can zoom.
+      // Keyed by OBJECTID (unique), NOT Section_Number: #32 and #63 each cover two
+      // distinct Primary segments in the BARTC data (e.g. #32 = McGary Road AND
+      // Lynch Canyon), so a Section_Number key would collide and mis-zoom.
+      // (Progress, keyed by Section_Number, is still shared across those pairs — a
+      // known limitation; see README.)
+      const layersById = new Map();
 
       const layer = L.geoJSON(trail, {
         style: f => STYLE[statusOf(f, progress)],
@@ -185,7 +190,7 @@
           lyr.bindPopup(popupHtml(f.properties, progress.segments[String(f.properties.Section_Number)]));
           const tt = f.properties.Trail_Type;
           if (tt === 'Primary' || tt === 'Restricted') {
-            layersBySection.set(f.properties.Section_Number, lyr);
+            layersById.set(f.properties.OBJECTID, lyr);
           }
         }
       }).addTo(map);
@@ -231,7 +236,7 @@
           <span class="miles">${p.BRT_Web_Mileage ?? '?'} mi</span>
         `;
         li.addEventListener('click', () => {
-          const lyr = layersBySection.get(p.Section_Number);
+          const lyr = layersById.get(p.OBJECTID);
           if (lyr) {
             map.fitBounds(lyr.getBounds(), { padding: [40, 40], maxZoom: 14 });
             lyr.openPopup();
